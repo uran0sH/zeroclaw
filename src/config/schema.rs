@@ -3678,6 +3678,12 @@ pub struct RuntimeConfig {
     #[serde(default)]
     pub wasm: WasmRuntimeConfig,
 
+    /// BoxLite runtime settings (used when `kind = "boxlite"`).
+    ///
+    /// Requires `runtime-boxlite` feature to be enabled at compile time.
+    #[serde(default)]
+    pub boxlite: BoxliteRuntimeConfig,
+
     /// Global reasoning override for providers that expose explicit controls.
     /// - `None`: provider default behavior
     /// - `Some(true)`: request reasoning/thinking when supported
@@ -3854,6 +3860,134 @@ fn default_wasm_max_module_size_mb() -> u64 {
     50
 }
 
+// ── BoxLite Runtime Configuration ──
+
+/// Network access mode for BoxLite micro-VM runtime.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum BoxliteNetworkMode {
+    /// No network access (most secure, default).
+    #[default]
+    Disabled,
+    /// Allow outbound internet access only.
+    Outbound,
+    /// Full network access (not recommended).
+    Full,
+}
+
+/// BoxLite runtime configuration (`[runtime.boxlite]` section).
+///
+/// BoxLite provides hardware-level isolation via micro-VMs, designed specifically
+/// for AI agent workloads. Each command runs in its own virtual machine with
+/// a separate kernel.
+///
+/// # Requirements
+/// - macOS: Apple Silicon (M1/M2/M3)
+/// - Linux: KVM enabled (`/dev/kvm` accessible)
+/// - Feature: `runtime-boxlite` must be enabled at compile time
+///
+/// # Example
+/// ```toml
+/// [runtime]
+/// kind = "boxlite"
+///
+/// [runtime.boxlite]
+/// image = "alpine:3.20"
+/// cpus = 1
+/// memory_mb = 256
+/// network_mode = "disabled"
+/// ```
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct BoxliteRuntimeConfig {
+    /// OCI image to use for Boxes.
+    ///
+    /// Examples: "alpine:latest", "python:slim", "node:alpine"
+    #[serde(default = "default_boxlite_image")]
+    pub image: String,
+
+    /// CPU cores allocated per Box.
+    #[serde(default = "default_boxlite_cpus")]
+    pub cpus: u32,
+
+    /// Memory limit in MB per Box.
+    #[serde(default = "default_boxlite_memory_mb")]
+    pub memory_mb: u32,
+
+    /// Whether to mount the workspace into the Box at `/workspace`.
+    #[serde(default = "default_boxlite_mount_workspace")]
+    pub mount_workspace: bool,
+
+    /// Mount workspace as read-only.
+    #[serde(default)]
+    pub readonly_workspace: bool,
+
+    /// Network access mode for Boxes.
+    ///
+    /// - `disabled`: No network access (default, most secure)
+    /// - `outbound`: Allow outbound internet access
+    /// - `full`: Full network access (not recommended)
+    #[serde(default)]
+    pub network_mode: BoxliteNetworkMode,
+
+    /// Maximum number of concurrent Boxes.
+    ///
+    /// Limits resource consumption in high-concurrency scenarios.
+    #[serde(default = "default_boxlite_max_boxes")]
+    pub max_boxes: u32,
+
+    /// Box idle timeout in seconds.
+    ///
+    /// Boxes are destroyed after this period of inactivity.
+    #[serde(default = "default_boxlite_idle_timeout_secs")]
+    pub idle_timeout_secs: u64,
+
+    /// Enable verbose logging for Box operations.
+    #[serde(default)]
+    pub verbose: bool,
+
+    /// Additional volume mounts (in addition to workspace).
+    ///
+    /// Format: "host_path:box_path:ro" or "host_path:box_path:rw"
+    #[serde(default)]
+    pub volumes: Vec<String>,
+}
+
+fn default_boxlite_image() -> String {
+    "alpine:3.20".into()
+}
+fn default_boxlite_cpus() -> u32 {
+    1
+}
+fn default_boxlite_memory_mb() -> u32 {
+    256
+}
+fn default_boxlite_mount_workspace() -> bool {
+    true
+}
+fn default_boxlite_max_boxes() -> u32 {
+    10
+}
+fn default_boxlite_idle_timeout_secs() -> u64 {
+    300
+}
+
+impl Default for BoxliteRuntimeConfig {
+    fn default() -> Self {
+        Self {
+            image: default_boxlite_image(),
+            cpus: default_boxlite_cpus(),
+            memory_mb: default_boxlite_memory_mb(),
+            mount_workspace: default_boxlite_mount_workspace(),
+            readonly_workspace: false,
+            network_mode: BoxliteNetworkMode::default(),
+            max_boxes: default_boxlite_max_boxes(),
+            idle_timeout_secs: default_boxlite_idle_timeout_secs(),
+            verbose: false,
+            volumes: Vec::new(),
+        }
+    }
+}
+
 impl Default for DockerRuntimeConfig {
     fn default() -> Self {
         Self {
@@ -3903,6 +4037,7 @@ impl Default for RuntimeConfig {
             kind: default_runtime_kind(),
             docker: DockerRuntimeConfig::default(),
             wasm: WasmRuntimeConfig::default(),
+            boxlite: BoxliteRuntimeConfig::default(),
             reasoning_enabled: None,
             reasoning_level: None,
         }

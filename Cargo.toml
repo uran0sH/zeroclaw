@@ -79,6 +79,11 @@ fantoccini = { version = "0.22.0", optional = true, default-features = false, fe
 # Optional in-process WASM runtime for sandboxed tool execution
 wasmi = { version = "1.0.9", optional = true, default-features = true }
 
+# Optional BoxLite micro-VM runtime for hardware-level isolation
+# NOTE: boxlite 0.6.0 depends on rusqlite 0.32, conflicts with zeroclaw's rusqlite 0.37
+# See docs/boxlite-integration.md for status and resolution
+boxlite = { git = "https://github.com/boxlite-ai/boxlite", optional = true }
+
 # Error handling
 anyhow = "1.0"
 thiserror = "2.0"
@@ -139,7 +144,7 @@ tempfile = "3.14"
 
 # WebSocket client channels (Discord/Lark/DingTalk/Nostr)
 tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
-futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 nostr-sdk = { version = "0.44", default-features = false, features = ["nip04", "nip59"] }
 regex = "1.10"
 hostname = "0.4.2"
@@ -231,6 +236,8 @@ browser-native = ["dep:fantoccini"]
 fantoccini = ["browser-native"]
 # In-process WASM runtime (capability-based sandbox)
 runtime-wasm = ["dep:wasmi"]
+# BoxLite micro-VM runtime (hardware-level isolation)
+runtime-boxlite = ["dep:boxlite"]
 # Sandbox feature aliases used by cfg(feature = "sandbox-*")
 sandbox-landlock = ["dep:landlock"]
 sandbox-bubblewrap = []
